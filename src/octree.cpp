@@ -1,7 +1,13 @@
 #include "octree.hpp"
 #include <future>
-octree::octree(vertex pos,std::vector<vertex> &vertices,std::vector<face> &faces,float size,int depth):centerPos(pos), size(size){
-    if (depth>6){
+#include <algorithm>
+
+octree::octree(vertex pos,std::vector<vertex> &vertices,std::vector<face> &faces,float size,int depth,int maxdepth):centerPos(pos), size(size),depth(depth){
+    this->empty = false;
+    this->leaf = false;
+    std::fill(std::begin(this->child), std::end(this->child), nullptr);
+
+    if (depth>=maxdepth){
         this->empty=false;
         this->leaf=true;
         return;
@@ -42,14 +48,14 @@ octree::octree(vertex pos,std::vector<vertex> &vertices,std::vector<face> &faces
                         launchedAsync[slot] = true;
 
                         futures[slot] = std::async(std::launch::async,
-                            [childpos, &vertices, &faces, childSize, depth]() {
-                                return new octree(childpos, vertices, faces, childSize, depth + 1);
+                            [childpos, &vertices, &faces, childSize, depth,maxdepth]() {
+                                return new octree(childpos, vertices, faces, childSize, depth + 1, maxdepth);
                             });
                     }
                     else
                     {
                         this->child[slot] =
-                            new octree(childpos, vertices, faces, childSize, depth + 1);
+                            new octree(childpos, vertices, faces, childSize, depth + 1,maxdepth);
                     }
                 }
             }
@@ -124,6 +130,53 @@ std::vector<vertex> octree::convertToList(){
         }
     }
     return hasil;
+}
+std::vector<int> octree::getstatistic(int N){
+    std::vector<int> arr1(N, 0);
+    if (leaf)
+    {
+        if (depth < N)
+        {
+            arr1[depth]++;
+        }
+        return arr1;
+    }
+    for (auto *c : this->child)
+    {
+        if (c && !c->empty)
+        {
+            std::vector<int> arr2 = c->getstatistic(N);
+            for (int i = 0; i < N; i++)
+            {
+                arr1[i] += arr2[i];
+            }
+        }
+    }
+    return arr1;
+}
+
+std::vector<int> octree::getstatistic2(int N){
+    std::vector<int> arr1(N, 0);
+    if (leaf)
+    {
+        return arr1;
+    }
+    if (depth < N)
+    {
+        arr1[depth]++;
+    }
+    for (auto *c : this->child)
+    {
+        if (c && !c->empty)
+        {
+            std::vector<int> arr2 = c->getstatistic2(N);
+            for (int i = 0; i < N; i++)
+            {
+                arr1[i] += arr2[i];
+            }
+        }
+    }
+    return arr1;
 }
 
 

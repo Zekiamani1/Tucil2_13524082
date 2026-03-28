@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <limits>
 #include <fstream>
+#include <chrono>
 #include "vertex.hpp"
 #include "octree.hpp"
 #include <string>
@@ -118,10 +119,16 @@ bool writeToObj(const std::string &path, const std::vector<vertex> &vertices, co
 
 int main()
 {
-    std::cout << "yes";
+    auto t0 = std::chrono::high_resolution_clock::now();
     std::vector<vertex> vertices;
     std::vector<face> faces;
-    read_obj_file("test/cow.obj", vertices, faces);
+    std::string filename;
+    int N;
+    cout<<"lokasi file .obj dari root (misal: test/cow.obj): ";
+    cin>>filename;
+    cout<<"maximum depth: ";
+    cin>>N;
+    read_obj_file(filename, vertices, faces);
     vertex minV{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
     vertex maxV{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
 
@@ -139,17 +146,32 @@ int main()
                   (minV.y + maxV.y) * 0.5f,
                   (minV.z + maxV.z) * 0.5f};
     float rootHalf = 0.5f * std::max({maxV.x - minV.x, maxV.y - minV.y, maxV.z - minV.z});
-    int maxDepth = 6;
-    float leafHalf = rootHalf / static_cast<float>(1 << maxDepth);
+    float leafHalf = rootHalf / static_cast<float>(1 << N);
 
-    octree *tree = new octree(center, vertices, faces, rootHalf, 0);
+    octree *tree = new octree(center, vertices, faces, rootHalf, 0,N);
     std::vector<vertex> centers = tree->convertToList();
     std::vector<vertex> voxelVertices;
     std::vector<face> voxelFaces;
     centers_to_voxel_mesh(centers, leafHalf, voxelVertices, voxelFaces);
 
     writeToObj("test/voxels.obj", voxelVertices, voxelFaces);
-
+    cout<<"banyaknya voxel: "<<centers.size()<<std::endl;
+    cout<<"banyaknya vertex: "<<voxelVertices.size()<<std::endl;
+    cout<<"banyaknya faces: "<<voxelFaces.size()<<std::endl;
+    std::vector<int> arr=tree->getstatistic(N);
+    for (int i = 0; i < N; i++)
+    {
+        cout<<"banyaknya node dengan depth "<< i <<" yang terbentuk: "<<arr[i]<<std::endl;
+    }
+    std::vector<int> arr2=tree->getstatistic2(N);
+    for (int i = 0; i < N; i++)
+    {
+        cout<<"banyaknya node dengan depth "<< i <<" yang terbentuk: "<<arr2[i]<<std::endl;
+    }
+    auto t1 = std::chrono::high_resolution_clock::now();
+    double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+    cout<<"lama eksekusi: "<< ms <<" ms"<<std::endl;
+    cout<<"hasil disimpan di test/voxels.obj"<<endl;
     return 0;
 }
 
