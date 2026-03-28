@@ -1,5 +1,5 @@
 #include "octree.hpp"
-
+#include <future>
 octree::octree(vertex pos,std::vector<vertex> &vertices,std::vector<face> &faces,float size,int depth):centerPos(pos), size(size){
     if (depth>6){
         this->empty=false;
@@ -21,6 +21,8 @@ octree::octree(vertex pos,std::vector<vertex> &vertices,std::vector<face> &faces
         this->leaf=false;
         float childSize = size * 0.5f;
         int idx = 0;
+        std::future<octree*> futures[8];
+        bool launchedAsync[8] = {};
         for (int dx = -1; dx <= 1; dx += 2)
         {
             for (int dy = -1; dy <= 1; dy += 2)
@@ -32,8 +34,32 @@ octree::octree(vertex pos,std::vector<vertex> &vertices,std::vector<face> &faces
                         centerPos.y + dy * childSize,
                         centerPos.z + dz * childSize
                     };
-                    this->child[idx]= new octree(childpos, vertices, faces, childSize, depth + 1);
+
+                    int slot = idx++;
+
+                    if (depth < 2)
+                    {
+                        launchedAsync[slot] = true;
+
+                        futures[slot] = std::async(std::launch::async,
+                            [childpos, &vertices, &faces, childSize, depth]() {
+                                return new octree(childpos, vertices, faces, childSize, depth + 1);
+                            });
+                    }
+                    else
+                    {
+                        this->child[slot] =
+                            new octree(childpos, vertices, faces, childSize, depth + 1);
+                    }
                 }
+            }
+        }
+
+        for (int i = 0; i < idx; ++i)
+        {
+            if (launchedAsync[i])
+            {
+                this->child[i] = futures[i].get();
             }
         }
         return;
